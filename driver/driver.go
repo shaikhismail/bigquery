@@ -6,9 +6,21 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"cloud.google.com/go/bigquery"
+	"github.com/sirupsen/logrus"
 	"google.golang.org/api/option"
+)
+
+const (
+	// accountIDParam is the DSN query parameter
+	// name for the BigQuery job label account ID.
+	accountIDParam = "account_id"
+
+	// defaultAccountID is used when the account_id
+	// parameter is not set in the DSN.
+	defaultAccountID = "UNSPECIFIED"
 )
 
 type BigQueryDriver struct {
@@ -21,6 +33,14 @@ type bigQueryConfig struct {
 	scopes      []string
 	endpoint    string
 	disableAuth bool
+	accountID  string
+	// jobServerTimeout is the server-side timeout for
+	// BQ jobs. It applies only to job execution time,
+	// not queue/pending time. Set via the
+	// "job_server_timeout" DSN query parameter (e.g.,
+	// ?job_server_timeout=5m). BQ floors minimum
+	// to 1s.
+	jobServerTimeout time.Duration
 }
 
 func (b BigQueryDriver) Open(uri string) (driver.Conn, error) {
@@ -84,12 +104,30 @@ func configFromUri(uri string) (*bigQueryConfig, error) {
 		datasetName = fields[len(fields)-1]
 	}
 
+	accountID := u.Query().Get(accountIDParam)
+	if accountID == "" {
+		accountID = defaultAccountID
+	}
+
 	config := &bigQueryConfig{
 		projectID:   u.Hostname(),
 		dataSet:     datasetName,
 		scopes:      getScopes(u.Query()),
 		endpoint:    u.Query().Get("endpoint"),
 		disableAuth: u.Query().Get("disable_auth") == "true",
+		accountID:   accountID,
+	}
+
+	if v := u.Query().Get("job_server_timeout"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			logrus.Warnf(
+				"bq driver: invalid job_server_timeout %q: %v",
+				v, err,
+			)
+		} else {
+			config.jobServerTimeout = d
+		}
 	}
 
 	if len(fields) == 2 {
