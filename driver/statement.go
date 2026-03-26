@@ -156,6 +156,10 @@ func (statement bigQueryStatement) buildQuery(args []driver.Value) (*bigquery.Qu
 		return nil, err
 	}
 
+	if statement.connection.config.reservation != "" {
+		query.Reservation = statement.connection.config.reservation
+	}
+
 	return query, err
 }
 

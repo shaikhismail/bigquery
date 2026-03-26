@@ -21,6 +21,7 @@ type bigQueryConfig struct {
 	scopes      []string
 	endpoint    string
 	disableAuth bool
+	reservation string
 }
 
 func (b BigQueryDriver) Open(uri string) (driver.Conn, error) {
@@ -90,6 +91,7 @@ func configFromUri(uri string) (*bigQueryConfig, error) {
 		scopes:      getScopes(u.Query()),
 		endpoint:    u.Query().Get("endpoint"),
 		disableAuth: u.Query().Get("disable_auth") == "true",
+		reservation: u.Query().Get("reservation"),
 	}
 
 	if len(fields) == 2 {
